@@ -13,6 +13,7 @@ import Mentors from "@/pages/Mentors";
 import Messages from "@/pages/Messages";
 import Communities from "@/pages/Communities";
 import Profile from "@/pages/Profile";
+import KnowledgeBase from "@/pages/KnowledgeBase";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -48,6 +49,7 @@ function Router() {
         <Route path="/jobs" component={Jobs} />
         <Route path="/training" component={Training} />
         <Route path="/mentors" component={Mentors} />
+        <Route path="/knowledge" component={KnowledgeBase} />
         <Route path="/messages" component={Messages} />
         <Route path="/communities" component={Communities} />
         <Route path="/profile" component={Profile} />

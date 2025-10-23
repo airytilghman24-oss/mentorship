@@ -8,6 +8,7 @@ import {
   communities,
   communityMembers,
   jobApplications,
+  resources,
   type User,
   type UpsertUser,
   type Job,
@@ -24,6 +25,8 @@ import {
   type CommunityMember,
   type JobApplication,
   type InsertJobApplication,
+  type Resource,
+  type InsertResource,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, ilike, sql, desc } from "drizzle-orm";
@@ -72,6 +75,12 @@ export interface IStorage {
   // Job application operations
   createJobApplication(application: InsertJobApplication): Promise<JobApplication>;
   getUserApplications(userId: string): Promise<JobApplication[]>;
+  
+  // Resource operations
+  getResources(category?: string, search?: string): Promise<Resource[]>;
+  getResource(id: string): Promise<Resource | undefined>;
+  createResource(resource: InsertResource): Promise<Resource>;
+  incrementResourceViews(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -364,6 +373,47 @@ export class DatabaseStorage implements IStorage {
       .from(jobApplications)
       .where(eq(jobApplications.userId, userId))
       .orderBy(desc(jobApplications.appliedAt));
+  }
+
+  // Resource operations
+  async getResources(category?: string, search?: string): Promise<Resource[]> {
+    let query = db.select().from(resources);
+    
+    const conditions = [];
+    if (category) {
+      conditions.push(eq(resources.category, category));
+    }
+    if (search) {
+      conditions.push(
+        or(
+          ilike(resources.title, `%${search}%`),
+          ilike(resources.description, `%${search}%`)
+        )
+      );
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    return await query.orderBy(desc(resources.createdAt));
+  }
+
+  async getResource(id: string): Promise<Resource | undefined> {
+    const [resource] = await db.select().from(resources).where(eq(resources.id, id));
+    return resource;
+  }
+
+  async createResource(resourceData: InsertResource): Promise<Resource> {
+    const [resource] = await db.insert(resources).values(resourceData).returning();
+    return resource;
+  }
+
+  async incrementResourceViews(id: string): Promise<void> {
+    await db
+      .update(resources)
+      .set({ views: sql`${resources.views} + 1` })
+      .where(eq(resources.id, id));
   }
 }
 

@@ -1,4 +1,4 @@
-import { Home, Briefcase, GraduationCap, Users, MessageSquare } from "lucide-react";
+import { Home, Briefcase, GraduationCap, Users, BookOpen } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 const navItems = [
@@ -6,7 +6,7 @@ const navItems = [
   { path: "/jobs", icon: Briefcase, label: "Jobs" },
   { path: "/training", icon: GraduationCap, label: "Training" },
   { path: "/mentors", icon: Users, label: "Mentors" },
-  { path: "/communities", icon: MessageSquare, label: "Communities" },
+  { path: "/knowledge", icon: BookOpen, label: "Knowledge" },
 ];
 
 export function BottomNav() {

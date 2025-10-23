@@ -9,6 +9,7 @@ import {
   insertTrainingProgramSchema,
   insertMentorSchema,
   insertCommunitySchema,
+  insertResourceSchema,
 } from "@shared/schema";
 
 // WebSocket client tracking
@@ -453,6 +454,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error leaving community:", error);
       res.status(500).json({ message: "Failed to leave community" });
+    }
+  });
+
+  // Resource routes (Knowledge Base)
+  app.get('/api/resources', isAuthenticated, async (req: any, res) => {
+    try {
+      const { category, search } = req.query;
+      const resources = await storage.getResources(category, search);
+      res.json(resources);
+    } catch (error) {
+      console.error("Error fetching resources:", error);
+      res.status(500).json({ message: "Failed to fetch resources" });
+    }
+  });
+
+  app.get('/api/resources/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const resource = await storage.getResource(req.params.id);
+      if (!resource) {
+        return res.status(404).json({ message: "Resource not found" });
+      }
+      
+      // Increment view count
+      await storage.incrementResourceViews(req.params.id);
+      
+      res.json(resource);
+    } catch (error) {
+      console.error("Error fetching resource:", error);
+      res.status(500).json({ message: "Failed to fetch resource" });
+    }
+  });
+
+  app.post('/api/resources', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Validate request body (excluding author fields which we add server-side)
+      const resourceSchema = insertResourceSchema.omit({ 
+        authorId: true, 
+        authorName: true 
+      });
+      const resourceData = resourceSchema.parse(req.body);
+      
+      // Add author information
+      const resource = await storage.createResource({
+        ...resourceData,
+        authorId: userId,
+        authorName: user ? `${user.firstName} ${user.lastName}` : undefined,
+      });
+      
+      res.status(201).json(resource);
+    } catch (error) {
+      console.error("Error creating resource:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid resource data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create resource" });
     }
   });
 

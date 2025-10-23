@@ -125,6 +125,23 @@ export const communityMembers = pgTable("community_members", {
   joinedAt: timestamp("joined_at").defaultNow(),
 });
 
+// Knowledge Base Resources table
+export const resources = pgTable("resources", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title").notNull(),
+  description: text("description").notNull(),
+  category: varchar("category").notNull(), // resume, interview, career, skills, etc.
+  fileUrl: varchar("file_url"), // URL to uploaded file/flyer
+  thumbnail: varchar("thumbnail"),
+  tags: text("tags").array(),
+  authorId: varchar("author_id").references(() => users.id).notNull(),
+  authorName: varchar("author_name"),
+  isMentorResource: boolean("is_mentor_resource").default(true),
+  views: integer("views").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Job applications table
 export const jobApplications = pgTable("job_applications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -235,6 +252,13 @@ export const insertJobApplicationSchema = createInsertSchema(jobApplications).om
   status: true,
 });
 
+export const insertResourceSchema = createInsertSchema(resources).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  views: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -260,3 +284,6 @@ export type CommunityMember = typeof communityMembers.$inferSelect;
 
 export type JobApplication = typeof jobApplications.$inferSelect;
 export type InsertJobApplication = z.infer<typeof insertJobApplicationSchema>;
+
+export type Resource = typeof resources.$inferSelect;
+export type InsertResource = z.infer<typeof insertResourceSchema>;
