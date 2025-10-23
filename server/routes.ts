@@ -1,0 +1,491 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { z } from "zod";
+import {
+  insertJobSchema,
+  insertTrainingProgramSchema,
+  insertMentorSchema,
+  insertCommunitySchema,
+} from "@shared/schema";
+
+// WebSocket client tracking
+const wsClients = new Map<string, WebSocket>();
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Profile routes
+  app.patch('/api/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Validate request body
+      const profileSchema = z.object({
+        bio: z.string().optional(),
+        school: z.string().optional(),
+        age: z.number().min(13).max(99).optional().nullable(),
+        birthday: z.string().optional().nullable(),
+        location: z.string().optional().nullable(),
+        interests: z.array(z.string()).optional().nullable(),
+      });
+      const { bio, school, age, birthday, location, interests } = profileSchema.parse(req.body);
+      
+      const user = await storage.updateUserProfile(userId, {
+        bio,
+        school,
+        age,
+        birthday,
+        location,
+        interests,
+      });
+      
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid profile data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // Birthday routes
+  app.get('/api/birthdays/upcoming', isAuthenticated, async (req: any, res) => {
+    try {
+      const users = await storage.getUsersWithUpcomingBirthdays();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching birthdays:", error);
+      res.status(500).json({ message: "Failed to fetch birthdays" });
+    }
+  });
+
+  // Job routes
+  app.get('/api/jobs', isAuthenticated, async (req: any, res) => {
+    try {
+      const { search, location } = req.query;
+      const jobs = await storage.getJobs(
+        search as string | undefined,
+        location as string | undefined
+      );
+      res.json(jobs);
+    } catch (error) {
+      console.error("Error fetching jobs:", error);
+      res.status(500).json({ message: "Failed to fetch jobs" });
+    }
+  });
+
+  app.get('/api/jobs/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const job = await storage.getJob(req.params.id);
+      if (!job) {
+        return res.status(404).json({ message: "Job not found" });
+      }
+      res.json(job);
+    } catch (error) {
+      console.error("Error fetching job:", error);
+      res.status(500).json({ message: "Failed to fetch job" });
+    }
+  });
+
+  app.post('/api/jobs', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertJobSchema.parse(req.body);
+      const job = await storage.createJob(validatedData);
+      res.status(201).json(job);
+    } catch (error) {
+      console.error("Error creating job:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid job data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create job" });
+    }
+  });
+
+  app.post('/api/jobs/:id/apply', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const jobId = req.params.id;
+      
+      const application = await storage.createJobApplication({
+        jobId,
+        userId,
+      });
+      
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("Error applying to job:", error);
+      res.status(500).json({ message: "Failed to apply to job" });
+    }
+  });
+
+  // Training program routes
+  app.get('/api/training', isAuthenticated, async (req: any, res) => {
+    try {
+      const { search } = req.query;
+      const programs = await storage.getTrainingPrograms(search as string | undefined);
+      res.json(programs);
+    } catch (error) {
+      console.error("Error fetching training programs:", error);
+      res.status(500).json({ message: "Failed to fetch training programs" });
+    }
+  });
+
+  app.get('/api/training/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const program = await storage.getTrainingProgram(req.params.id);
+      if (!program) {
+        return res.status(404).json({ message: "Training program not found" });
+      }
+      res.json(program);
+    } catch (error) {
+      console.error("Error fetching training program:", error);
+      res.status(500).json({ message: "Failed to fetch training program" });
+    }
+  });
+
+  app.post('/api/training', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertTrainingProgramSchema.parse(req.body);
+      const program = await storage.createTrainingProgram(validatedData);
+      res.status(201).json(program);
+    } catch (error) {
+      console.error("Error creating training program:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid program data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create training program" });
+    }
+  });
+
+  // Mentor routes
+  app.get('/api/mentors', isAuthenticated, async (req: any, res) => {
+    try {
+      const { search, location } = req.query;
+      const mentors = await storage.getMentors(
+        search as string | undefined,
+        location as string | undefined
+      );
+      
+      // Fetch user data for each mentor
+      const mentorsWithUsers = await Promise.all(
+        mentors.map(async (mentor) => {
+          if (mentor.userId) {
+            const user = await storage.getUser(mentor.userId);
+            return { ...mentor, user };
+          }
+          return mentor;
+        })
+      );
+      
+      res.json(mentorsWithUsers);
+    } catch (error) {
+      console.error("Error fetching mentors:", error);
+      res.status(500).json({ message: "Failed to fetch mentors" });
+    }
+  });
+
+  app.get('/api/mentors/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const mentor = await storage.getMentor(req.params.id);
+      if (!mentor) {
+        return res.status(404).json({ message: "Mentor not found" });
+      }
+      
+      let user = null;
+      if (mentor.userId) {
+        user = await storage.getUser(mentor.userId);
+      }
+      
+      res.json({ ...mentor, user });
+    } catch (error) {
+      console.error("Error fetching mentor:", error);
+      res.status(500).json({ message: "Failed to fetch mentor" });
+    }
+  });
+
+  app.post('/api/mentors', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertMentorSchema.parse(req.body);
+      const mentor = await storage.createMentor(validatedData);
+      res.status(201).json(mentor);
+    } catch (error) {
+      console.error("Error creating mentor:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid mentor data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create mentor" });
+    }
+  });
+
+  // Conversation routes
+  app.get('/api/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const conversations = await storage.getConversations(userId);
+      
+      // Fetch participant data for each conversation
+      const conversationsWithParticipants = await Promise.all(
+        conversations.map(async (conversation) => {
+          const [participant1, participant2] = await Promise.all([
+            storage.getUser(conversation.participant1Id),
+            storage.getUser(conversation.participant2Id),
+          ]);
+          
+          // Get last message
+          const messages = await storage.getMessages(conversation.id);
+          const lastMessage = messages[messages.length - 1];
+          
+          // Count unread messages
+          const unreadCount = messages.filter(
+            m => m.senderId !== userId && !m.read
+          ).length;
+          
+          return {
+            ...conversation,
+            participant1,
+            participant2,
+            lastMessage,
+            unreadCount,
+          };
+        })
+      );
+      
+      res.json(conversationsWithParticipants);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.post('/api/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Validate request body
+      const conversationSchema = z.object({
+        participantId: z.string().min(1, "Participant ID is required"),
+      });
+      const { participantId } = conversationSchema.parse(req.body);
+      
+      // Check if conversation already exists
+      let conversation = await storage.findConversation(userId, participantId);
+      
+      if (!conversation) {
+        conversation = await storage.createConversation(userId, participantId);
+      }
+      
+      res.status(201).json(conversation);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid conversation data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create conversation" });
+    }
+  });
+
+  app.get('/api/conversations/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const conversationId = req.params.id;
+      
+      // Verify user is part of conversation
+      const conversation = await storage.getConversation(conversationId);
+      if (!conversation || 
+          (conversation.participant1Id !== userId && conversation.participant2Id !== userId)) {
+        return res.status(403).json({ message: "Not authorized to view this conversation" });
+      }
+      
+      const messages = await storage.getMessages(conversationId);
+      
+      // Fetch sender data for each message
+      const messagesWithSenders = await Promise.all(
+        messages.map(async (message) => {
+          const sender = await storage.getUser(message.senderId);
+          return { ...message, sender };
+        })
+      );
+      
+      // Mark messages as read
+      await storage.markMessagesAsRead(conversationId, userId);
+      
+      res.json(messagesWithSenders);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/conversations/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const conversationId = req.params.id;
+      
+      // Validate request body
+      const messageSchema = z.object({
+        content: z.string().min(1, "Message cannot be empty"),
+      });
+      const { content } = messageSchema.parse(req.body);
+      
+      // Verify user is part of conversation
+      const conversation = await storage.getConversation(conversationId);
+      if (!conversation || 
+          (conversation.participant1Id !== userId && conversation.participant2Id !== userId)) {
+        return res.status(403).json({ message: "Not authorized to send messages in this conversation" });
+      }
+      
+      const message = await storage.createMessage({
+        conversationId,
+        senderId: userId,
+        content,
+      });
+      
+      // Send real-time update via WebSocket
+      const recipientId = conversation.participant1Id === userId 
+        ? conversation.participant2Id 
+        : conversation.participant1Id;
+      
+      const recipientWs = wsClients.get(recipientId);
+      if (recipientWs && recipientWs.readyState === WebSocket.OPEN) {
+        recipientWs.send(JSON.stringify({
+          type: 'new_message',
+          message,
+          conversationId,
+        }));
+      }
+      
+      res.status(201).json(message);
+    } catch (error) {
+      console.error("Error creating message:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid message data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create message" });
+    }
+  });
+
+  // Community routes
+  app.get('/api/communities', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { search } = req.query;
+      const communities = await storage.getCommunities(search as string | undefined);
+      
+      // Get user's community memberships
+      const userCommunityIds = await storage.getUserCommunities(userId);
+      
+      const communitiesWithMembership = communities.map(community => ({
+        ...community,
+        isMember: userCommunityIds.includes(community.id),
+      }));
+      
+      res.json(communitiesWithMembership);
+    } catch (error) {
+      console.error("Error fetching communities:", error);
+      res.status(500).json({ message: "Failed to fetch communities" });
+    }
+  });
+
+  app.get('/api/communities/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const community = await storage.getCommunity(req.params.id);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      res.json(community);
+    } catch (error) {
+      console.error("Error fetching community:", error);
+      res.status(500).json({ message: "Failed to fetch community" });
+    }
+  });
+
+  app.post('/api/communities', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertCommunitySchema.parse(req.body);
+      const community = await storage.createCommunity(validatedData);
+      res.status(201).json(community);
+    } catch (error) {
+      console.error("Error creating community:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid community data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create community" });
+    }
+  });
+
+  app.post('/api/communities/:id/join', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const communityId = req.params.id;
+      
+      await storage.joinCommunity(communityId, userId);
+      res.status(201).json({ message: "Joined community successfully" });
+    } catch (error) {
+      console.error("Error joining community:", error);
+      res.status(500).json({ message: "Failed to join community" });
+    }
+  });
+
+  app.delete('/api/communities/:id/leave', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const communityId = req.params.id;
+      
+      await storage.leaveCommunity(communityId, userId);
+      res.json({ message: "Left community successfully" });
+    } catch (error) {
+      console.error("Error leaving community:", error);
+      res.status(500).json({ message: "Failed to leave community" });
+    }
+  });
+
+  // Create HTTP server
+  const httpServer = createServer(app);
+
+  // WebSocket server for real-time messaging
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws, req) => {
+    let userId: string | null = null;
+
+    ws.on('message', (data) => {
+      try {
+        const message = JSON.parse(data.toString());
+        
+        if (message.type === 'auth') {
+          userId = message.userId;
+          if (userId) {
+            wsClients.set(userId, ws);
+          }
+        }
+      } catch (error) {
+        console.error("Error parsing WebSocket message:", error);
+      }
+    });
+
+    ws.on('close', () => {
+      if (userId) {
+        wsClients.delete(userId);
+      }
+    });
+  });
+
+  return httpServer;
+}
