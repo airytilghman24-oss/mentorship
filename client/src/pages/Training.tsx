@@ -31,17 +31,17 @@ export default function Training() {
   return (
     <div className="pb-20 min-h-screen bg-background">
       {/* Header */}
-      <div className="sticky top-0 z-40 bg-card border-b border-card-border">
+      <div className="sticky top-0 z-40 bg-gradient-to-r from-green-600 to-green-500 border-b border-green-700/20">
         <div className="px-6 py-4">
-          <h1 className="text-2xl font-bold mb-4" data-testid="text-page-title">Training Programs</h1>
+          <h1 className="text-2xl font-bold mb-4 text-white" data-testid="text-page-title">Training Programs</h1>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70" />
             <Input
               type="search"
               placeholder="Search programs..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 rounded-full"
+              className="pl-10 rounded-full bg-white/10 border-white/20 text-white placeholder:text-white/60"
               data-testid="input-search-programs"
             />
           </div>

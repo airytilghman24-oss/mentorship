@@ -2,11 +2,11 @@ import { Home, Briefcase, GraduationCap, Users, BookOpen } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 const navItems = [
-  { path: "/", icon: Home, label: "Home" },
-  { path: "/jobs", icon: Briefcase, label: "Jobs" },
-  { path: "/training", icon: GraduationCap, label: "Training" },
-  { path: "/mentors", icon: Users, label: "Mentors" },
-  { path: "/knowledge", icon: BookOpen, label: "Knowledge" },
+  { path: "/", icon: Home, label: "Home", color: "text-blue-600" },
+  { path: "/jobs", icon: Briefcase, label: "Jobs", color: "text-yellow-600" },
+  { path: "/training", icon: GraduationCap, label: "Training", color: "text-green-600" },
+  { path: "/mentors", icon: Users, label: "Mentors", color: "text-purple-600" },
+  { path: "/knowledge", icon: BookOpen, label: "Knowledge", color: "text-orange-600" },
 ];
 
 export function BottomNav() {
@@ -31,7 +31,7 @@ export function BottomNav() {
               <button
                 className={`flex flex-col items-center justify-center min-w-[64px] h-12 px-3 rounded-lg transition-colors ${
                   isActive
-                    ? "text-primary"
+                    ? item.color
                     : "text-muted-foreground hover-elevate"
                 }`}
               >

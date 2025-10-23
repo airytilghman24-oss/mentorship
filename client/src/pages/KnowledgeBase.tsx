@@ -83,7 +83,7 @@ export default function KnowledgeBase() {
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Header */}
-      <div className="bg-primary text-primary-foreground p-5">
+      <div className="bg-gradient-to-r from-orange-600 to-orange-500 text-white p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-2xl font-bold" data-testid="text-page-title">Knowledge Base</h1>
@@ -94,13 +94,13 @@ export default function KnowledgeBase() {
 
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary-foreground opacity-70" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-white opacity-70" />
           <Input
             type="text"
             placeholder="Search resources..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 bg-primary-foreground/10 border-primary-foreground/20 text-primary-foreground placeholder:text-primary-foreground/60"
+            className="pl-10 bg-white/10 border-white/20 text-white placeholder:text-white/60"
             data-testid="input-search"
           />
         </div>
