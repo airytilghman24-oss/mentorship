@@ -1,0 +1,60 @@
+as a owner of resilient youth of tomorrow llc , create me a app that i can put on apple apps for youth and young adults to find resources for jobs , training, resume and find mentors in their area based on location, youth can message others, enter communities and create a person, all educational purposes
+
+Resilient Youth - Career Development App
+Interactive artifact 
+I've created a fully functional prototype of the Resilient Youth app! 🎉
+
+Key Features:
+
+Home Dashboard - Quick access to all resources with progress tracking
+Job Opportunities - Location-based job listings with apply functionality
+Training Programs - Workshops, resume builder, and skill development
+Find Mentors - Browse mentors by field, location, and ratings with messaging
+Communities - Join groups, connect with peers, share experiences
+Profile System - Track progress and build your profile
+Mobile-First Design - Optimized for iOS with smooth navigation
+All designed with educational purposes in mind - helping youth find jobs, training, mentors, and build their careers!
+
+Try clicking through the bottom navigation to explore each section. Want me to add any specific features or adjust the design?
+
+let the user have a profile picture, add a bio, school, age, celebrate birthdays and message others feature,
+
+Resilient Youth - Career Development App
+Interactive artifact ∙ Version 2 
+Perfect! I've added all the new features:
+
+New Features Added:
+
+✅ User Profile - Click the profile icon (top right) to see:
+
+Profile picture (customizable with edit button)
+Age display
+Birthday celebration section with date
+School (editable)
+Bio section (editable textarea)
+Interests/tags
+Save changes button
+✅ Birthday Celebrations - On the home screen:
+
+Special birthday banner showing upcoming birthdays
+Shows who's celebrating and when
+Festive design with 🎉 emoji
+✅ Messaging System:
+
+Click "Messages" card on home screen
+See all conversations with unread indicators
+Click any conversation to open full chat
+Real-time chat interface with message history
+Send messages with the text input
+Shows active status
+✅ Communities - Already included in navigation for connecting with peers
+
+Everything is mobile-optimized and designed for youth to easily connect, learn, and grow! Want me to add any other features?
+
+
+
+https://www.alignable.com/indian-head-md/resilient-youth-of-tomorrow-llc?user=13549897 
+
+
+
+
