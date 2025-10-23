@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Award,
   ChevronRight,
+  Handshake,
 } from "lucide-react";
 import type { User } from "@shared/schema";
 
@@ -172,16 +173,16 @@ export default function Home() {
               </Card>
             </Link>
 
-            <Link href="/communities">
-              <Card className="p-5 hover-elevate active-elevate-2 transition-transform" data-testid="card-quick-communities">
+            <Link href="/partners">
+              <Card className="p-5 hover-elevate active-elevate-2 transition-transform" data-testid="card-quick-partners">
                 <div className="flex flex-col gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-chart-4/10 flex items-center justify-center">
-                    <MessageSquare className="w-6 h-6 text-chart-4" />
+                    <Handshake className="w-6 h-6 text-chart-4" />
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-1">Communities</h3>
+                    <h3 className="font-semibold mb-1">Our Partners</h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Connect with peers
+                      Partner organizations
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />

@@ -10,6 +10,7 @@ import {
   insertMentorSchema,
   insertCommunitySchema,
   insertResourceSchema,
+  insertPartnerSchema,
 } from "@shared/schema";
 
 // WebSocket client tracking
@@ -512,6 +513,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid resource data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create resource" });
+    }
+  });
+
+  // Partner routes
+  app.get('/api/partners', isAuthenticated, async (req: any, res) => {
+    try {
+      const { status, type } = req.query;
+      const partners = await storage.getPartners(status, type);
+      res.json(partners);
+    } catch (error) {
+      console.error("Error fetching partners:", error);
+      res.status(500).json({ message: "Failed to fetch partners" });
+    }
+  });
+
+  app.get('/api/partners/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const partner = await storage.getPartner(req.params.id);
+      if (!partner) {
+        return res.status(404).json({ message: "Partner not found" });
+      }
+      res.json(partner);
+    } catch (error) {
+      console.error("Error fetching partner:", error);
+      res.status(500).json({ message: "Failed to fetch partner" });
+    }
+  });
+
+  app.post('/api/partners', isAuthenticated, async (req: any, res) => {
+    try {
+      // Validate request body
+      const partnerData = insertPartnerSchema.parse(req.body);
+      
+      const partner = await storage.createPartner(partnerData);
+      
+      res.status(201).json(partner);
+    } catch (error) {
+      console.error("Error creating partner:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid partner data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create partner" });
+    }
+  });
+
+  app.get('/api/profile/partner', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const partner = await storage.getUserPartnerAffiliation(userId);
+      res.json(partner || null);
+    } catch (error) {
+      console.error("Error fetching user partner affiliation:", error);
+      res.status(500).json({ message: "Failed to fetch partner affiliation" });
     }
   });
 

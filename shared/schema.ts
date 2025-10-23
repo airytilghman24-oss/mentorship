@@ -142,6 +142,35 @@ export const resources = pgTable("resources", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Partner Organizations table
+export const partners = pgTable("partners", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  type: varchar("type").notNull(), // school, court-service, nonprofit, government, other
+  description: text("description").notNull(),
+  contactName: varchar("contact_name").notNull(),
+  contactEmail: varchar("contact_email").notNull(),
+  contactPhone: varchar("contact_phone"),
+  address: text("address"),
+  website: varchar("website"),
+  logo: varchar("logo"),
+  status: varchar("status").default("pending"), // pending, active, inactive
+  servicesOffered: text("services_offered").array(),
+  referralCount: integer("referral_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  approvedAt: timestamp("approved_at"),
+});
+
+// User-Partner Affiliations (for tracking referrals)
+export const userPartners = pgTable("user_partners", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  partnerId: varchar("partner_id").references(() => partners.id).notNull(),
+  referredBy: varchar("referred_by"), // Contact person who referred
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Job applications table
 export const jobApplications = pgTable("job_applications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -259,6 +288,19 @@ export const insertResourceSchema = createInsertSchema(resources).omit({
   views: true,
 });
 
+export const insertPartnerSchema = createInsertSchema(partners).omit({
+  id: true,
+  createdAt: true,
+  approvedAt: true,
+  referralCount: true,
+  status: true,
+});
+
+export const insertUserPartnerSchema = createInsertSchema(userPartners).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -287,3 +329,9 @@ export type InsertJobApplication = z.infer<typeof insertJobApplicationSchema>;
 
 export type Resource = typeof resources.$inferSelect;
 export type InsertResource = z.infer<typeof insertResourceSchema>;
+
+export type Partner = typeof partners.$inferSelect;
+export type InsertPartner = z.infer<typeof insertPartnerSchema>;
+
+export type UserPartner = typeof userPartners.$inferSelect;
+export type InsertUserPartner = z.infer<typeof insertUserPartnerSchema>;

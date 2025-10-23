@@ -9,6 +9,8 @@ import {
   communityMembers,
   jobApplications,
   resources,
+  partners,
+  userPartners,
   type User,
   type UpsertUser,
   type Job,
@@ -27,6 +29,10 @@ import {
   type InsertJobApplication,
   type Resource,
   type InsertResource,
+  type Partner,
+  type InsertPartner,
+  type UserPartner,
+  type InsertUserPartner,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, ilike, sql, desc } from "drizzle-orm";
@@ -81,6 +87,17 @@ export interface IStorage {
   getResource(id: string): Promise<Resource | undefined>;
   createResource(resource: InsertResource): Promise<Resource>;
   incrementResourceViews(id: string): Promise<void>;
+  
+  // Partner operations
+  getPartners(status?: string, type?: string): Promise<Partner[]>;
+  getPartner(id: string): Promise<Partner | undefined>;
+  createPartner(partner: InsertPartner): Promise<Partner>;
+  updatePartnerStatus(id: string, status: string): Promise<Partner>;
+  incrementPartnerReferrals(id: string): Promise<void>;
+  
+  // User-Partner operations
+  getUserPartnerAffiliation(userId: string): Promise<Partner | undefined>;
+  createUserPartnerAffiliation(affiliation: InsertUserPartner): Promise<UserPartner>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -414,6 +431,75 @@ export class DatabaseStorage implements IStorage {
       .update(resources)
       .set({ views: sql`${resources.views} + 1` })
       .where(eq(resources.id, id));
+  }
+
+  // Partner operations
+  async getPartners(status?: string, type?: string): Promise<Partner[]> {
+    let query = db.select().from(partners);
+    
+    const conditions = [];
+    if (status) {
+      conditions.push(eq(partners.status, status));
+    }
+    if (type) {
+      conditions.push(eq(partners.type, type));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    return await query.orderBy(desc(partners.createdAt));
+  }
+
+  async getPartner(id: string): Promise<Partner | undefined> {
+    const [partner] = await db.select().from(partners).where(eq(partners.id, id));
+    return partner;
+  }
+
+  async createPartner(partnerData: InsertPartner): Promise<Partner> {
+    const [partner] = await db.insert(partners).values(partnerData).returning();
+    return partner;
+  }
+
+  async updatePartnerStatus(id: string, status: string): Promise<Partner> {
+    const approvedAt = status === 'active' ? new Date() : null;
+    const [partner] = await db
+      .update(partners)
+      .set({ status, approvedAt: approvedAt as any })
+      .where(eq(partners.id, id))
+      .returning();
+    return partner;
+  }
+
+  async incrementPartnerReferrals(id: string): Promise<void> {
+    await db
+      .update(partners)
+      .set({ referralCount: sql`${partners.referralCount} + 1` })
+      .where(eq(partners.id, id));
+  }
+
+  // User-Partner operations
+  async getUserPartnerAffiliation(userId: string): Promise<Partner | undefined> {
+    const affiliations = await db
+      .select({ partner: partners })
+      .from(userPartners)
+      .innerJoin(partners, eq(userPartners.partnerId, partners.id))
+      .where(eq(userPartners.userId, userId))
+      .limit(1);
+    
+    return affiliations[0]?.partner;
+  }
+
+  async createUserPartnerAffiliation(affiliationData: InsertUserPartner): Promise<UserPartner> {
+    const [affiliation] = await db.insert(userPartners).values(affiliationData).returning();
+    
+    // Increment partner referral count
+    if (affiliationData.partnerId) {
+      await this.incrementPartnerReferrals(affiliationData.partnerId);
+    }
+    
+    return affiliation;
   }
 }
 
