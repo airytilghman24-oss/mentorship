@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Handshake,
   UserPlus,
+  Info,
 } from "lucide-react";
 import type { User } from "@shared/schema";
 
@@ -218,6 +219,23 @@ export default function Home() {
                     <h3 className="font-semibold mb-1">Our Partners</h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       Partner organizations
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
+                </div>
+              </Card>
+            </Link>
+
+            <Link href="/about">
+              <Card className="p-5 hover-elevate active-elevate-2 transition-transform" data-testid="card-quick-about">
+                <div className="flex flex-col gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-purple-500/10 flex items-center justify-center">
+                    <Info className="w-6 h-6 text-purple-500" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">About Us</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Our story & reviews
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
