@@ -569,6 +569,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Friend routes
+  app.get('/api/friends', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const friends = await storage.getFriends(userId);
+      res.json(friends);
+    } catch (error) {
+      console.error("Error fetching friends:", error);
+      res.status(500).json({ message: "Failed to fetch friends" });
+    }
+  });
+
+  app.get('/api/friends/requests', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const requests = await storage.getPendingFriendRequests(userId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching friend requests:", error);
+      res.status(500).json({ message: "Failed to fetch friend requests" });
+    }
+  });
+
+  app.get('/api/friends/sent', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const requests = await storage.getSentFriendRequests(userId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching sent requests:", error);
+      res.status(500).json({ message: "Failed to fetch sent requests" });
+    }
+  });
+
+  app.get('/api/users/search', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { q } = req.query;
+      if (!q || typeof q !== 'string') {
+        return res.json([]);
+      }
+      const users = await storage.searchUsers(q, userId);
+      res.json(users);
+    } catch (error) {
+      console.error("Error searching users:", error);
+      res.status(500).json({ message: "Failed to search users" });
+    }
+  });
+
+  app.post('/api/friends/request', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { addresseeId } = req.body;
+      
+      if (!addresseeId) {
+        return res.status(400).json({ message: "addresseeId is required" });
+      }
+      
+      if (addresseeId === userId) {
+        return res.status(400).json({ message: "Cannot send friend request to yourself" });
+      }
+      
+      // Check if friendship already exists
+      const existing = await storage.getFriendship(userId, addresseeId);
+      if (existing) {
+        return res.status(400).json({ message: "Friend request already exists or you are already friends" });
+      }
+      
+      const friendship = await storage.sendFriendRequest(userId, addresseeId);
+      res.status(201).json(friendship);
+    } catch (error) {
+      console.error("Error sending friend request:", error);
+      res.status(500).json({ message: "Failed to send friend request" });
+    }
+  });
+
+  app.post('/api/friends/:id/accept', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const friendship = await storage.getFriendshipById(id);
+      if (!friendship) {
+        return res.status(404).json({ message: "Friend request not found" });
+      }
+      
+      // Only the addressee can accept
+      if (friendship.addresseeId !== userId) {
+        return res.status(403).json({ message: "Not authorized to accept this request" });
+      }
+      
+      const updated = await storage.updateFriendshipStatus(id, "accepted");
+      res.json(updated);
+    } catch (error) {
+      console.error("Error accepting friend request:", error);
+      res.status(500).json({ message: "Failed to accept friend request" });
+    }
+  });
+
+  app.post('/api/friends/:id/decline', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const friendship = await storage.getFriendshipById(id);
+      if (!friendship) {
+        return res.status(404).json({ message: "Friend request not found" });
+      }
+      
+      // Only the addressee can decline
+      if (friendship.addresseeId !== userId) {
+        return res.status(403).json({ message: "Not authorized to decline this request" });
+      }
+      
+      const updated = await storage.updateFriendshipStatus(id, "declined");
+      res.json(updated);
+    } catch (error) {
+      console.error("Error declining friend request:", error);
+      res.status(500).json({ message: "Failed to decline friend request" });
+    }
+  });
+
+  app.delete('/api/friends/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const friendship = await storage.getFriendshipById(id);
+      if (!friendship) {
+        return res.status(404).json({ message: "Friendship not found" });
+      }
+      
+      // Only participants can delete
+      if (friendship.requesterId !== userId && friendship.addresseeId !== userId) {
+        return res.status(403).json({ message: "Not authorized to remove this friend" });
+      }
+      
+      await storage.deleteFriendship(id);
+      res.json({ message: "Friend removed" });
+    } catch (error) {
+      console.error("Error removing friend:", error);
+      res.status(500).json({ message: "Failed to remove friend" });
+    }
+  });
+
+  // Get friendship status between current user and another user
+  app.get('/api/friends/status/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user.claims.sub;
+      const { userId } = req.params;
+      
+      const friendship = await storage.getFriendship(currentUserId, userId);
+      res.json(friendship || null);
+    } catch (error) {
+      console.error("Error checking friendship status:", error);
+      res.status(500).json({ message: "Failed to check friendship status" });
+    }
+  });
+
   // Create HTTP server
   const httpServer = createServer(app);
 

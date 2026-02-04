@@ -11,6 +11,7 @@ import {
   resources,
   partners,
   userPartners,
+  friendships,
   type User,
   type UpsertUser,
   type Job,
@@ -33,6 +34,8 @@ import {
   type InsertPartner,
   type UserPartner,
   type InsertUserPartner,
+  type Friendship,
+  type InsertFriendship,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, ilike, sql, desc } from "drizzle-orm";
@@ -98,6 +101,17 @@ export interface IStorage {
   // User-Partner operations
   getUserPartnerAffiliation(userId: string): Promise<Partner | undefined>;
   createUserPartnerAffiliation(affiliation: InsertUserPartner): Promise<UserPartner>;
+  
+  // Friendship operations
+  sendFriendRequest(requesterId: string, addresseeId: string): Promise<Friendship>;
+  getFriendship(user1Id: string, user2Id: string): Promise<Friendship | undefined>;
+  getFriendshipById(id: string): Promise<Friendship | undefined>;
+  updateFriendshipStatus(id: string, status: string): Promise<Friendship>;
+  getFriends(userId: string): Promise<User[]>;
+  getPendingFriendRequests(userId: string): Promise<(Friendship & { requester: User })[]>;
+  getSentFriendRequests(userId: string): Promise<(Friendship & { addressee: User })[]>;
+  searchUsers(query: string, currentUserId: string): Promise<User[]>;
+  deleteFriendship(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -500,6 +514,140 @@ export class DatabaseStorage implements IStorage {
     }
     
     return affiliation;
+  }
+
+  // Friendship operations
+  async sendFriendRequest(requesterId: string, addresseeId: string): Promise<Friendship> {
+    const [friendship] = await db
+      .insert(friendships)
+      .values({ requesterId, addresseeId })
+      .returning();
+    return friendship;
+  }
+
+  async getFriendship(user1Id: string, user2Id: string): Promise<Friendship | undefined> {
+    const [friendship] = await db
+      .select()
+      .from(friendships)
+      .where(
+        or(
+          and(eq(friendships.requesterId, user1Id), eq(friendships.addresseeId, user2Id)),
+          and(eq(friendships.requesterId, user2Id), eq(friendships.addresseeId, user1Id))
+        )
+      );
+    return friendship;
+  }
+
+  async getFriendshipById(id: string): Promise<Friendship | undefined> {
+    const [friendship] = await db.select().from(friendships).where(eq(friendships.id, id));
+    return friendship;
+  }
+
+  async updateFriendshipStatus(id: string, status: string): Promise<Friendship> {
+    const [friendship] = await db
+      .update(friendships)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(friendships.id, id))
+      .returning();
+    return friendship;
+  }
+
+  async getFriends(userId: string): Promise<User[]> {
+    // Get all accepted friendships where user is either requester or addressee
+    const friendshipList = await db
+      .select()
+      .from(friendships)
+      .where(
+        and(
+          eq(friendships.status, "accepted"),
+          or(
+            eq(friendships.requesterId, userId),
+            eq(friendships.addresseeId, userId)
+          )
+        )
+      );
+
+    // Get the other user's ID from each friendship
+    const friendIds = friendshipList.map(f => 
+      f.requesterId === userId ? f.addresseeId : f.requesterId
+    );
+
+    if (friendIds.length === 0) return [];
+
+    // Fetch all friend users
+    const friends = await db
+      .select()
+      .from(users)
+      .where(sql`${users.id} IN (${sql.join(friendIds.map(id => sql`${id}`), sql`, `)})`);
+
+    return friends;
+  }
+
+  async getPendingFriendRequests(userId: string): Promise<(Friendship & { requester: User })[]> {
+    const requests = await db
+      .select()
+      .from(friendships)
+      .where(
+        and(
+          eq(friendships.addresseeId, userId),
+          eq(friendships.status, "pending")
+        )
+      )
+      .orderBy(desc(friendships.createdAt));
+
+    // Fetch requester details
+    const result = [];
+    for (const request of requests) {
+      const requester = await this.getUser(request.requesterId);
+      if (requester) {
+        result.push({ ...request, requester });
+      }
+    }
+    return result;
+  }
+
+  async getSentFriendRequests(userId: string): Promise<(Friendship & { addressee: User })[]> {
+    const requests = await db
+      .select()
+      .from(friendships)
+      .where(
+        and(
+          eq(friendships.requesterId, userId),
+          eq(friendships.status, "pending")
+        )
+      )
+      .orderBy(desc(friendships.createdAt));
+
+    // Fetch addressee details
+    const result = [];
+    for (const request of requests) {
+      const addressee = await this.getUser(request.addresseeId);
+      if (addressee) {
+        result.push({ ...request, addressee });
+      }
+    }
+    return result;
+  }
+
+  async searchUsers(query: string, currentUserId: string): Promise<User[]> {
+    return await db
+      .select()
+      .from(users)
+      .where(
+        and(
+          sql`${users.id} != ${currentUserId}`,
+          or(
+            ilike(users.firstName, `%${query}%`),
+            ilike(users.lastName, `%${query}%`),
+            ilike(users.email, `%${query}%`)
+          )
+        )
+      )
+      .limit(20);
+  }
+
+  async deleteFriendship(id: string): Promise<void> {
+    await db.delete(friendships).where(eq(friendships.id, id));
   }
 }
 

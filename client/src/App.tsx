@@ -15,6 +15,7 @@ import Communities from "@/pages/Communities";
 import Profile from "@/pages/Profile";
 import KnowledgeBase from "@/pages/KnowledgeBase";
 import Partners from "@/pages/Partners";
+import Friends from "@/pages/Friends";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -54,6 +55,7 @@ function Router() {
         <Route path="/partners" component={Partners} />
         <Route path="/messages" component={Messages} />
         <Route path="/communities" component={Communities} />
+        <Route path="/friends" component={Friends} />
         <Route path="/profile" component={Profile} />
         <Route component={NotFound} />
       </Switch>

@@ -14,6 +14,7 @@ import {
   Award,
   ChevronRight,
   Handshake,
+  UserPlus,
 } from "lucide-react";
 import type { User } from "@shared/schema";
 
@@ -166,6 +167,40 @@ export default function Home() {
                     <h3 className="font-semibold mb-1">Find Mentors</h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       Get guidance
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
+                </div>
+              </Card>
+            </Link>
+
+            <Link href="/friends">
+              <Card className="p-5 hover-elevate active-elevate-2 transition-transform" data-testid="card-quick-friends">
+                <div className="flex flex-col gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-pink-500/10 flex items-center justify-center">
+                    <UserPlus className="w-6 h-6 text-pink-500" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Friends</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Connect with others
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
+                </div>
+              </Card>
+            </Link>
+
+            <Link href="/messages">
+              <Card className="p-5 hover-elevate active-elevate-2 transition-transform" data-testid="card-quick-messages">
+                <div className="flex flex-col gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center">
+                    <MessageSquare className="w-6 h-6 text-blue-500" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Messages</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Chat with friends
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />

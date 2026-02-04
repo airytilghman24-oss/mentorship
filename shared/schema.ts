@@ -180,6 +180,16 @@ export const jobApplications = pgTable("job_applications", {
   appliedAt: timestamp("applied_at").defaultNow(),
 });
 
+// Friendships table
+export const friendships = pgTable("friendships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requesterId: varchar("requester_id").references(() => users.id).notNull(),
+  addresseeId: varchar("addressee_id").references(() => users.id).notNull(),
+  status: varchar("status").default("pending"), // pending, accepted, declined
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   mentorProfile: many(mentors),
@@ -236,6 +246,17 @@ export const jobApplicationsRelations = relations(jobApplications, ({ one }) => 
   }),
   user: one(users, {
     fields: [jobApplications.userId],
+    references: [users.id],
+  }),
+}));
+
+export const friendshipsRelations = relations(friendships, ({ one }) => ({
+  requester: one(users, {
+    fields: [friendships.requesterId],
+    references: [users.id],
+  }),
+  addressee: one(users, {
+    fields: [friendships.addresseeId],
     references: [users.id],
   }),
 }));
@@ -301,6 +322,13 @@ export const insertUserPartnerSchema = createInsertSchema(userPartners).omit({
   createdAt: true,
 });
 
+export const insertFriendshipSchema = createInsertSchema(friendships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -335,3 +363,6 @@ export type InsertPartner = z.infer<typeof insertPartnerSchema>;
 
 export type UserPartner = typeof userPartners.$inferSelect;
 export type InsertUserPartner = z.infer<typeof insertUserPartnerSchema>;
+
+export type Friendship = typeof friendships.$inferSelect;
+export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
